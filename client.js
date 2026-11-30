@@ -430,6 +430,8 @@ window.__ModuleLoader__.load({
     function turnAnchors(turnIdStr) {
       const n = String(turnIdStr);
       return [
+        // v1.3.4: data-turn-tail is UNIQUE per turn (the real turnTail container).
+        '[data-turn-tail="' + n + '"]',
         '[data-chat-turn="' + n + '"]',
         '[data-turn="' + n + '"]',
         '[data-turn-id="' + n + '"]',
@@ -467,14 +469,14 @@ window.__ModuleLoader__.load({
           return;
         }
         let anchor = null;
-        for (const sel of turnAnchors(turnIdStr)) {
-          let els;
-          try { els = document.querySelectorAll(sel); } catch (e) { continue; }
-          if (els && els.length) {
-            anchor = els[els.length - 1];
-            break;
-          }
-        }
+        // v1.3.4: anchor ONLY to the unique turn-tail container. Generic turn
+        // anchors ([data-chat-turn]) match every flowItem of the turn, including
+        // the reasoning/思考记录 one — picking els[els.length-1] there wrote the
+        // end-timestamp badge INTO the thinking transcript.
+        const tailSel = '[data-turn-tail="' + String(turnIdStr) + '"]';
+        let els;
+        try { els = document.querySelectorAll(tailSel); } catch (e) { return; }
+        if (els && els.length) anchor = els[0];
         if (!anchor) return;
         let badge = anchor.querySelector('[' + BADGE_ATTR + ']');
         if (!badge) {

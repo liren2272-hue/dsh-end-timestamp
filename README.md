@@ -91,6 +91,31 @@ DOM 语义上，`insertBefore` / `appendChild` 对已就位的子节点会先移
 全套 `ALL PASS`；死循环回归（真实 `MutationObserver` 子进程，shipped fired=1 / broken fired=60）
 仍 `PASS`，本次颜色改动未破坏 v1.3.1 的收敛防护。
 
+## v1.3.4（2026-11-29）——结束时间戳不再落进思考记录
+
+**问题**：偶发地在对话的「思考记录 / 工具调用」区域出现结束时间戳徽标，例如
+`（结束于 2026-11-29 20:24:16 ｜ workbuddy/hy4flash-free）`。取证确认：该徽标来自
+无回复按钮的失败/中断轮次所走的 `injectBadge()` 兜底路径。它用通用选择器
+`[data-chat-turn=N]` 找锚点并取 `els[els.length-1]`；而 DSH 中同一个 turn 有多个
+`[data-chat-turn=N]` flowItem（回复、工具调用、思考记录各一），最后一个恰好是
+reasoning/思考记录容器，于是徽标被追加进了思考记录——这解释了「偶尔」。
+
+**修复（`client.js`）**：
+
+1. `injectBadge()` 改为**只锚唯一的 `[data-turn-tail=N]` turnTail 容器**，从 asar 取证
+   确认为每 turn 恰好一个；不再遍历通用 turnAnchors，也不再取 `els[els.length-1]`。
+2. `turnAnchors()` 首位补上 `[data-turn-tail=N]`，`removeBadge()` 同步覆盖；这样对
+   已误写进旧位置的徽标也能清理。
+3. 保留 v1.2 的兜底功能：无回复按钮的失败轮仍能显示结束时间 + 模型。
+
+**验证**：新增 `docs/verify_badge_anchor.cjs` 负向对照，用真实 client factory + 模拟
+DSH DOM（唯一 tail + 多个 data-chat-turn flowItem，末位为 reasoning）：修复前备份
+`badgeInReasoning=true`（复现 bug），修复后 `badgeInTail=true / badgeInReasoning=false`
+且徽标文本含结束时间与模型（消除 bug）。原有 `_selftest.mjs` 全套 `ALL PASS`。
+
+**生效**：`@local` 软链插件改动真身后，需刷新 Web GUI（F5）重新加载 client bundle 才生效；
+不会也不需要重启 DSH。
+
 ## 本插件的专属雷区（改之前必读）
 
 1. **`turnTail` 是高频重渲染区，任何 DOM 写必须幂等**：写之前先比对目标状态，已达标就不动。
